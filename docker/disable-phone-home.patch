@@ -1,0 +1,21 @@
+diff --git a/main.cpp b/main.cpp
+index 6f3f625..e74e4f2 100644
+--- a/main.cpp
++++ b/main.cpp
+@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
+     {
+         returnVal = -1;
+         compStatus = "Exception";
+-        PhoneHome::completionStatus(compStatus.c_str(),"VerifyBamID2");
++        PhoneHome::completionStatus(compStatus.c_str());
+         std::string errorMsg = "Exiting due to ERROR:\n\t";
+         errorMsg += e.what();
+         std::cerr << errorMsg << std::endl;
+@@ -454,6 +454,6 @@ int main(int argc, char** argv) {
+         return returnVal;
+     }
+     compStatus = returnVal;
+-    PhoneHome::completionStatus(compStatus.c_str(),"VerifyBamID2");
++    PhoneHome::completionStatus(compStatus.c_str());
+     return(returnVal);
+ }
