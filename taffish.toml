@@ -1,7 +1,7 @@
 [package]
 name = "verifybamid"
 kind = "tool"
-version = "2.0.3"
+version = "2.1.0"
 release = 1
 license = "Apache-2.0"
 main = "src/main.taf"
@@ -17,7 +17,7 @@ pipe = true
 command_mode = true
 
 [container]
-image = "ghcr.io/taffish/verifybamid:2.0.3-r1"
+image = "ghcr.io/taffish/verifybamid:2.1.0-r1"
 dockerfile = "docker/Dockerfile"
 build_platforms = "linux/amd64,linux/arm64"
 
@@ -25,7 +25,7 @@ build_platforms = "linux/amd64,linux/arm64"
 domain = "bio"
 categories = ["quality-control", "contamination", "alignment-processing", "population-genetics"]
 keywords = ["VerifyBamID2", "VerifyBamID", "sample contamination", "BAM", "CRAM", "pileup", "ancestry", "SVD", "sequencing quality control"]
-description = "VerifyBamID2 2.0.3 runtime for ancestry-aware DNA sample contamination estimation from BAM, CRAM, or pileup data."
+description = "VerifyBamID2 2.1.0 runtime for ancestry-aware DNA sample contamination estimation from BAM, CRAM, or pileup data."
 
 [upstream]
 name = "VerifyBamID2"
@@ -33,10 +33,10 @@ type = "github"
 repo = "Griffan/VerifyBamID"
 homepage = "https://griffan.github.io/VerifyBamID/"
 manual = "https://github.com/Griffan/VerifyBamID#usage"
-release_url = "https://github.com/Griffan/VerifyBamID/releases/tag/v2.0.3"
-downloads = "https://github.com/Griffan/VerifyBamID/archive/refs/tags/v2.0.3.tar.gz"
-version = "2.0.3"
-commit = "1f6e1f35d0164f0b1d8fea322cbf0fdf4786b5f8"
+release_url = "https://github.com/Griffan/VerifyBamID/releases/tag/v2.1.0"
+downloads = "https://github.com/Griffan/VerifyBamID/archive/refs/tags/v2.1.0.tar.gz"
+version = "2.1.0"
+commit = "d1a117e6b009fded605efe1ecc517c3948701408"
 license = "MIT project declaration with bundled GPL-3.0-or-later, BSD, MPL-2.0, and additional source notices"
 description = "Ancestry-agnostic DNA sample contamination estimation from sequencing reads."
 citation = "Zhang F, Flickinger M, Taliun SAG, et al. Ancestry-agnostic estimation of DNA sample contamination from sequence reads. Genome Research. 2020;30(2):185-194."
@@ -48,4 +48,4 @@ strip_prefix = "v"
 backend = "docker"
 timeout = 600
 exist = ["VerifyBamID", "run.plot.sh", "Rscript", "sh", "awk", "grep", "ldd", "mktemp", "sed"]
-test = ["grep -F 'source_sha256=ac0189793e85eb1982f7ce7e801957b540d85caa3d7de07dcbca3f9f819e0ea6' /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null && grep -F 'upstream_commit=1f6e1f35d0164f0b1d8fea322cbf0fdf4786b5f8' /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null && grep -F 'phone_home=disabled-by-taffish-build-patch' /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh identity", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh bam", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh cram", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh pileup", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh long-pileup", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh legacy-paths", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh within-ancestry", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh fix-pc", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh fix-alpha", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh known-af", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh svd", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh gram-svd", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh plot-1000g", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh plot-hgdp"]
+test = ["grep -F 'source_sha256=4856a4b9ddd5003b3ac41113880fc09a7e0d132e8c3d962d3a62ad12263dcc0c' /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null && grep -F 'upstream_commit=d1a117e6b009fded605efe1ecc517c3948701408' /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null && grep -F 'phone_home=disabled-by-taffish-build-patch' /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh identity", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh bam", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh cram", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh pileup", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh long-pileup", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh legacy-paths", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh within-ancestry", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh fix-pc", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh fix-alpha", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh known-af", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh svd", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh gram-svd", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh plot-1000g", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh plot-hgdp", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh methylation", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh long-bam", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh long-cram", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh ignore-rg", "/opt/verifybamid/share/testdata/verifybamid-smoke.sh invalid-options"]

@@ -1,8 +1,13 @@
-ARG VERIFYBAMID_VERSION=2.0.3
-ARG VERIFYBAMID_COMMIT=1f6e1f35d0164f0b1d8fea322cbf0fdf4786b5f8
-ARG VERIFYBAMID_SOURCE_SHA256=ac0189793e85eb1982f7ce7e801957b540d85caa3d7de07dcbca3f9f819e0ea6
+# Official fixed source; keep Debian 12 compatibility. Apt security revisions may
+# drift on rebuild; package versions are captured in each final image receipt.
+# Bundled HTSlib >=1.25 is required by upstream 2.1.0; no distro-version fallback.
+# Build gates are identity/linkage/tiny checks only. Full regression and PDF
+# rendering run after the image build on each native platform.
+ARG VERIFYBAMID_VERSION=2.1.0
+ARG VERIFYBAMID_COMMIT=d1a117e6b009fded605efe1ecc517c3948701408
+ARG VERIFYBAMID_SOURCE_SHA256=4856a4b9ddd5003b3ac41113880fc09a7e0d132e8c3d962d3a62ad12263dcc0c
 
-FROM debian:12-slim AS builder
+FROM debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS builder
 
 ARG VERIFYBAMID_VERSION
 ARG VERIFYBAMID_COMMIT
@@ -15,7 +20,7 @@ RUN set -eux; \
     until apt-get -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 \
       install -y --no-install-recommends \
         build-essential ca-certificates cmake curl libbz2-dev \
-        libcurl4-gnutls-dev libhts-dev liblzma-dev patch samtools zlib1g-dev; do \
+        libcurl4-gnutls-dev libssl-dev liblzma-dev patch samtools zlib1g-dev; do \
       if [ "$attempt" -ge 5 ]; then exit 1; fi; \
       attempt=$((attempt + 1)); \
       sleep 5; \
@@ -38,7 +43,16 @@ RUN set -eux; \
     patch -p1 < /tmp/disable-phone-home.patch; \
     test "$(grep -Fc 'PhoneHome::completionStatus(compStatus.c_str());' main.cpp)" -eq 2; \
     if grep -F 'PhoneHome::completionStatus(compStatus.c_str(),"VerifyBamID2")' main.cpp; then exit 1; fi; \
+    curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL \
+      https://github.com/samtools/htslib/releases/download/1.25/htslib-1.25.tar.bz2 -o /tmp/build/htslib.tar.bz2; \
+    echo '158c271e4e2986bb2dd11283b640edc10c56695b293df77a109ce99480303730  /tmp/build/htslib.tar.bz2' | sha256sum -c -; \
+    curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL \
+      https://github.com/ebiggers/libdeflate/releases/download/v1.26/libdeflate-1.26.tar.gz -o /tmp/build/libdeflate.tar.gz; \
+    echo '125856d4656e0feab660f94842f835923410c9281fedbcee64598c918da42b5a  /tmp/build/libdeflate.tar.gz' | sha256sum -c -; \
     cmake -S . -B build \
+      -DUSE_SYSTEM_HTSLIB=OFF \
+      -DHTSLIB_SOURCE=/tmp/build/htslib.tar.bz2 \
+      -DLIBDEFLATE_SOURCE=/tmp/build/libdeflate.tar.gz \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_C_FLAGS=-fsigned-char \
       -DCMAKE_CXX_FLAGS=-fsigned-char; \
@@ -46,9 +60,10 @@ RUN set -eux; \
     if [ "$jobs" -gt 4 ]; then jobs=4; fi; \
     cmake --build build --parallel "$jobs"; \
     bin/TestReadVcf resource/test/test_readvcf.vcf; \
-    bin/TestGramSVD; \
-    help="$(bin/VerifyBamID --help 2>&1 || true)"; \
-    printf '%s\n' "$help" | grep -F 'Version:2.0.1' >/dev/null; \
+    bin/TestHtslibFeatures lzma bzip2 libcurl s3 gcs libdeflate; \
+    status=0; help="$(bin/VerifyBamID --help 2>&1)" || status=$?; \
+    test "$status" -eq 1; \
+    printf '%s\n' "$help" | grep -F 'Version:2.1.0' >/dev/null; \
     printf '%s\n' "$help" | grep -F -- '--GramSVD' >/dev/null
 
 RUN set -eux; \
@@ -80,6 +95,11 @@ RUN set -eux; \
     install -m 0644 resource/test/hapmap_3.3.b37.dat.bed "$fixture/hapmap_3.3.b37.dat.bed"; \
     install -m 0644 resource/test/hapmap_3.3.b37.dat.V "$fixture/hapmap_3.3.b37.dat.V"; \
     install -m 0644 resource/test/test_readvcf.vcf "$fixture/test_readvcf.vcf"; \
+    install -m 0644 resource/test/test.twoRG.bam "$fixture/test.twoRG.bam"; \
+    install -m 0644 resource/test/test.twoRG.bam.bai "$fixture/test.twoRG.bam.bai"; \
+    bin/MethylateTestBam "$fixture/test.bam" "$fixture/test.methyl.bam"; \
+    cmake -DMODE=setup -DMAKE_DATA=/tmp/build/src/bin/MakeLongReadTestData \
+      -DTEST_DIR="$fixture/long-read" -P TestLongReadPileup.cmake; \
     samtools view -C -T resource/test/chr20.fa.gz \
       -o "$fixture/test.cram" "$fixture/test.bam"; \
     samtools index "$fixture/test.cram"; \
@@ -99,6 +119,10 @@ RUN set -eux; \
       > "$install_root/share/licenses/verifybamid/mathgold-source-notice.txt"; \
     sed -n '1,12p' Eigen/Core \
       > "$install_root/share/licenses/verifybamid/eigen-license-header.txt"; \
+    tar -xOf /tmp/build/htslib.tar.bz2 htslib-1.25/LICENSE \
+      > "$install_root/share/licenses/verifybamid/HTSlib-LICENSE"; \
+    tar -xOf /tmp/build/libdeflate.tar.gz libdeflate-1.26/COPYING \
+      > "$install_root/share/licenses/verifybamid/libdeflate-COPYING"; \
     install -m 0644 /usr/share/common-licenses/GPL-3 \
       "$install_root/share/licenses/verifybamid/GPL-3.0.txt"; \
     { \
@@ -108,11 +132,13 @@ RUN set -eux; \
       echo "upstream_commit=${VERIFYBAMID_COMMIT}"; \
       echo "source=https://github.com/Griffan/VerifyBamID/archive/refs/tags/v${VERIFYBAMID_VERSION}.tar.gz"; \
       echo "source_sha256=${VERIFYBAMID_SOURCE_SHA256}"; \
-      echo "runtime_banner=2.0.1"; \
+      echo "runtime_banner=2.1.0"; \
       echo "phone_home=disabled-by-taffish-build-patch"; \
       echo "phone_home_patch_sha256=$(sha256sum /tmp/disable-phone-home.patch | awk '{print $1}')"; \
       echo "plain_char=signed-for-upstream-missing-genotype-sentinel"; \
-      echo "build=official source with telemetry-only patch; signed-char compatibility flag; system HTSlib; native linux/amd64 and linux/arm64"; \
+      echo "build=official source with telemetry-only patch; signed-char compatibility flag; upstream bundled static HTSlib 1.25/libdeflate 1.26; native linux/amd64 and linux/arm64"; \
+      echo "htslib=1.25 sha256:158c271e4e2986bb2dd11283b640edc10c56695b293df77a109ce99480303730"; \
+      echo "libdeflate=1.26 sha256:125856d4656e0feab660f94842f835923410c9281fedbcee64598c918da42b5a"; \
       echo "resources=official 1000g, HGDP, and exome SVD panels from tag v${VERIFYBAMID_VERSION}"; \
       echo "test_fixture=official tag v${VERIFYBAMID_VERSION} BAM subset at chr20:2500000-3000000 plus derived CRAM"; \
       echo "upstream_license=README and runtime declare MIT; bundled source carries GPL-3.0-or-later, BSD, MPL-2.0, and additional notices"; \
@@ -131,7 +157,7 @@ RUN set -eux; \
     test -s "$fixture/known-af.bed"; \
     test -s "$install_root/resource/1000g.phase3.100k.b38.vcf.gz.dat.UD"
 
-FROM debian:12-slim
+FROM debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 LABEL org.opencontainers.image.title="VerifyBamID2" \
       org.opencontainers.image.description="TAFFISH runtime for ancestry-agnostic DNA sample contamination estimation" \
@@ -153,7 +179,7 @@ RUN set -eux; \
     until apt-get -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 \
       install -y --no-install-recommends \
         bash ca-certificates coreutils findutils grep libc-bin libbz2-1.0 \
-        libcurl3-gnutls libgomp1 libhts3 liblzma5 mawk r-base-core \
+        libcurl3-gnutls libgomp1 libssl3 liblzma5 mawk r-base-core \
         r-cran-ggplot2 r-cran-scales sed zlib1g; do \
       if [ "$attempt" -ge 5 ]; then exit 1; fi; \
       attempt=$((attempt + 1)); \
@@ -180,8 +206,7 @@ RUN set -eux; \
       /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null; \
     grep -F "source_sha256=${VERIFYBAMID_SOURCE_SHA256}" \
       /opt/verifybamid/share/doc/verifybamid/source.txt >/dev/null; \
-    /opt/verifybamid/share/testdata/verifybamid-smoke.sh identity; \
-    rm -rf /tmp/taf-verifybamid-* /tmp/Rtmp*
+    /opt/verifybamid/share/testdata/verifybamid-smoke.sh identity
 
 ENV TAFFISH_ENV=TAFFISH \
     TAFFISH_NAME=verifybamid \

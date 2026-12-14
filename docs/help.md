@@ -1,90 +1,75 @@
-verifybamid 2.0.3-r1
+VerifyBamID2 2.1.0-r1
 
-Purpose:
-  Estimate contamination and ancestry coordinates from BAM, CRAM, or pileup.
+Estimate DNA sample contamination from BAM, CRAM, or pileup data.
 
-Usage:
-  taf-verifybamid -- --help
-  taf-verifybamid [VerifyBamID options]
-  taf-verifybamid VerifyBamID [VerifyBamID options]
-  taf-verifybamid run.plot.sh [plot options]
+Quick start:
 
-Common workflows:
-  BAM with bundled GRCh38 1000 Genomes panel:
-    taf-verifybamid --BamFile sample.bam \
-      --SVDPrefix /opt/verifybamid/resource/1000g.phase3.100k.b38.vcf.gz.dat \
-      --Reference GRCh38.fa --NumPC 4 --NumThread 8 \
-      --Output sample.verifybamid
+taf-verifybamid --help
+taf-verifybamid -- --help
+taf-verifybamid --BamFile sample.bam --Reference human.fa \
+  --SVDPrefix /opt/verifybamid/resource/1000g.phase3.100k.b38.vcf.gz.dat \
+  --NumThread 4 --Output sample
 
-  CRAM with its matching reference:
-    taf-verifybamid --BamFile sample.cram \
-      --SVDPrefix /opt/verifybamid/resource/1000g.phase3.100k.b38.vcf.gz.dat \
-      --Reference GRCh38.fa --Output sample.verifybamid
+Use coordinate-sorted, indexed BAM/CRAM and an indexed reference matching the
+panel assembly and chromosome names. CRAM requires the exact encoding reference.
+The output parent must exist and be writable. Use a fresh prefix to avoid
+overwriting .selfSM, .Ancestry, and optional .Pileup files.
+FREEMIX is a fraction, not a percentage.
 
-  Reuse a saved pileup:
-    taf-verifybamid --PileupFile sample.Pileup \
-      --SVDPrefix /opt/verifybamid/resource/1000g.phase3.100k.b38.vcf.gz.dat \
-      --Reference GRCh38.fa --Output sample.from-pileup
+Common options:
 
-  Build a custom SVD panel:
-    taf-verifybamid --RefVCF cohort.vcf.gz --NumSVDPCs 10
+- --ReadType auto|short|long: default auto; override detection when appropriate.
+- --Methylation: directional bisulfite/EM-seq; never use unfiltered ordinary pileup.
+- --ignoreRG: deliberately combine all read groups as one sample.
+- --OutputPileup: also write the observations used for estimation.
+- --WithinAncestry: within-ancestry model; default is between-ancestry.
+- --FixPC PC1:PC2 or --FixAlpha 0.1: fix model parameters.
+- --NumPC N: must fit the panel dimensions.
+- --max-depth N: per-marker cap; 0 means unlimited.
+- --DiscardNearIndel N: default 2 for long reads, 0 for short.
 
-  Plot sample PC coordinates:
-    taf-verifybamid run.plot.sh -i sample-pcs.tsv \
-      -o sample-ancestry -r 1000g -g grey
+Pileup and custom panels:
 
-Packaged commands:
-  VerifyBamID    Contamination estimation and reference-panel SVD generation.
-  run.plot.sh    Upstream 1000 Genomes/HGDP PC plot helper; writes one PDF.
+taf-verifybamid --PileupFile sample.pileup --Reference human.fa \
+  --SVDPrefix /opt/verifybamid/resource/1000g.phase3.100k.b38.vcf.gz.dat \
+  --Output sample
+taf-verifybamid --RefVCF panel.vcf.gz --IncludeChr 1,2,3 \
+  --NumSVDPCs 10 --GramSVD
 
-Bundled panel prefixes:
-  /opt/verifybamid/resource/1000g.phase3.{10k,100k}.{b37,b38}.vcf.gz.dat
-  /opt/verifybamid/resource/hgdp.{10k,100k}.{b37,b38}.vcf.gz.dat
-  /opt/verifybamid/resource/exome/1000g.phase3.10k.{b37,b38}.exome.vcf.gz.dat
+Panel files append .UD, .mu, .bed, and .V to the complete VCF filename.
+Build beside a writable VCF copy; --Output does not relocate them.
+Reuse with --SVDPrefix panel.vcf.gz after preparing the complete panel.
+The VCF sample guard requires at least 1000 samples by default. Do not routinely
+disable it or --DisableSanityCheck for production data.
 
-Inputs and outputs:
-  --BamFile FILE       Coordinate-sorted, indexed BAM or CRAM.
-  --PileupFile FILE    Saved VerifyBamID2 pileup instead of BAM/CRAM.
-  --Reference FASTA    Matching reference; upstream requires it in both modes.
-  --SVDPrefix PREFIX   Prefix resolving .UD, .mu, .bed, and .V files.
-  --Output PREFIX      Writes PREFIX.selfSM and PREFIX.Ancestry.
-  --OutputPileup       Also writes PREFIX.Pileup.
+References and sharing:
 
-Model controls:
-  --WithinAncestry     Use the within-ancestry model.
-  --FixPC LIST         Fix PCs as colon-separated values.
-  --FixAlpha VALUE     Fix the contamination fraction.
-  --KnownAF FILE       Six fields: chrom start0 position1 ref alt AF.
-  --NumPC N            Number of PCs used in estimation.
-  --NumThread N        Number of likelihood-calculation threads.
+Bundled prefixes under /opt/verifybamid/resource/:
 
-Custom panels:
-  --RefVCF accepts bi-allelic PASS SNPs with usable PL, GL, or GT fields.
-  Outputs are VCF.UD, VCF.mu, VCF.bed, and VCF.V beside the input path.
-  --IncludeChr selects contigs; its default is human autosomes.
-  --GramSVD can reduce memory when markers greatly outnumber samples.
-  --SkipMinSampleCountCheck bypasses the 1,000-sample guard and is intended
-  only for deliberate validation or testing, not routine production panels.
+- 1000g.phase3.{10k,100k}.{b37,b38}.vcf.gz.dat
+- hgdp.{10k,100k}.{b37,b38}.vcf.gz.dat
+- exome/1000g.phase3.10k.{b37,b38}.exome.vcf.gz.dat
 
-Resources and boundaries:
-  Native linux/amd64 and linux/arm64 images are provided.
-  Both use signed-char semantics required by upstream's -1 missing-GT sentinel.
-  Bundled panels are not genomes; match b37/b38 and contig names; no downloads.
-  Telemetry is disabled; remote HTSlib URIs work; samtools/bcftools are absent.
-  The plot helper uses two PCs, fixed upstream b37 backgrounds, and writes PDF.
-  Do not copy smoke's --DisableSanityCheck into production without justification.
+Expand the braces to a real prefix. Bundled panels are ready offline.
+The test reference under share/testdata is not a production genome.
+Prepare external indexes and custom panels once, then mount the complete
+directory read-only. Write results separately. Backend bind examples are in README.
 
-Version note:
-  The official v2.0.3 source still prints Version:2.0.1 because its internal
-  VERSION macro was not updated.
-  Upstream --help prints its manual but returns status 1; this is normal.
+PDF plots:
 
-Detailed documentation:
-  https://github.com/taffish/verifybamid
-  https://github.com/Griffan/VerifyBamID
+Use a headerless sample-ID/PC1/PC2 file and absolute input paths. For space paths,
+call the upstream R script directly, not the unquoted run.plot.sh helper.
 
-Wrapper options:
-  taf-verifybamid --help       Show this TAFFISH help.
-  taf-verifybamid --version    Show the TAFFISH wrapper version.
-  taf-verifybamid --compile    Compile the TAFFISH wrapper.
-  taf-verifybamid -- --help    Pass --help to upstream VerifyBamID.
+taf-verifybamid -- Rscript /opt/verifybamid/bin/Plot.R \
+  /absolute/project/pcs.tsv /absolute/project/ancestry 1000g grey
+
+This writes ancestry.pdf; hgdp and color are alternatives. Open it in a
+local PDF viewer; no graphical server is needed.
+
+Paths and troubleshooting:
+
+The current wrapper reconstructs a command line. Preserve literal inner quotes
+for a space-containing argument: --BamFile '"reads/sample one.bam"' and
+--Output '"results/sample one"'. Use shell commands only with trusted inputs.
+Correct missing files, mismatched contigs or unwritable output before rerunning.
+Keep stderr. Upstream --help prints usage and exits 1; analysis succeeds with 0.
