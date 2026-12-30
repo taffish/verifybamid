@@ -8,6 +8,12 @@ VerifyBamID2 estimates DNA sample contamination from BAM, CRAM or pileup data.
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+**VerifyBamID2 2.1.0** provides `VerifyBamID` for contamination estimates. The image includes offline 1000 Genomes and HGDP panels for b37 and b38, including 1000 Genomes exome panels. Supply a matching reference genome.
+
+For ancestry plots, select `run.plot.sh` after the launcher or use `Rscript` with `/opt/verifybamid/bin/Plot.R`. The shell helper mishandles paths containing spaces.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
